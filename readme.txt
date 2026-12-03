@@ -8,26 +8,32 @@ Stable tag: 1.0.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Embed Power BI reports and dashboards in WordPress pages via shortcode, with Azure AD sign-in handled on the server and per-report access control.
+Give your audience live, interactive Power BI reports right on your website, without handing out a single Power BI login.
 
 == Description ==
 
-Report Viewer for Power BI lets you save each of your Power BI reports in WordPress, then drop it into any page or post with a shortcode.
+Sharing Power BI reports usually means managing accounts, licenses and links for everyone who needs to see them. Report Viewer for Power BI skips all of that: your reports appear on your own website, and visitors simply open the page.
 
-Your Power BI sign-in happens on the server, so your Azure AD credentials are never sent to your visitors' browsers. Credentials are also encrypted before they are saved in your WordPress database.
+= Share your data =
 
-Features:
+* Show Power BI reports and dashboards on any page or post
+* Fully interactive: visitors can filter, slice and explore
+* Open a report on a specific page (tab)
+* Show or hide the filter pane for each report
 
-* Embed Power BI **reports** and **dashboards** with a shortcode
-* Sign-in handled on the server — credentials never reach the browser
-* Credentials encrypted in your WordPress database
-* Choose who can see each report: everyone, logged-in users only, or administrators only
-* Reports resize to fit the page width and automatically match the report's own proportions, so they look right on phones and desktops
-* Optionally show or hide the Power BI filter pane per report
-* Open a specific page (tab) of a multi-page report
-* Group reports into your own categories
-* Pick the style and color of the loading spinner your visitors see
-* A one-click **Copy** button next to every report in the admin list, so you never have to type a shortcode by hand
+= Decide who sees what =
+
+* Make each report public, visible to logged-in users only, or visible to administrators only
+
+= Looks right everywhere =
+
+* Reports resize to fit the page and keep their proportions on phones and desktops
+* Match the loading spinner to your site's colors
+
+= Easy to manage =
+
+* Keep all your reports in one place in WordPress, grouped into your own categories
+* Copy any report's shortcode with one click
 
 == Installation ==
 

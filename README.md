@@ -61,12 +61,13 @@ composer run build
 
 This will:
 
-1. `npm ci && npm run build` inside `react-app/` → outputs to `react-app/dist/`
-2. Run `scripts/export.php` → creates `report-viewer-for-power-bi.zip`
+1. `composer install --no-dev` → strips dev dependencies from `vendor/` (run `composer install` afterwards to restore them)
+2. `npm ci && npm run build` inside `react-app/` → outputs to `react-app/dist/`
+3. Run `scripts/export.php` → creates `report-viewer-for-power-bi.zip` **one level above the repo** (next to the plugin folder, not inside it)
 
-Upload `report-viewer-for-power-bi.zip` to your WordPress site via **Plugins → Add New → Upload Plugin**.
+The export always writes `RVPBI_DEV_MODE` as `false` into the zip, so a build is production-ready even if dev mode is on in your working copy.
 
-> **Remember** to set `RVPBI_DEV_MODE` back to `false` before building.
+Upload the zip to a WordPress site via **Plugins → Add New → Upload Plugin**.
 
 ---
 
@@ -90,7 +91,7 @@ Run from your WordPress root (or prefix with `wp --path=/path/to/wordpress` if n
 
 ### Saving results
 
-Pipe WP-CLI output to a markdown file for review:
+Write WP-CLI output to a CSV file for review:
 
 ```bash
 wp plugin check report-viewer-for-power-bi --format=csv > PLUGINCHECK.csv
@@ -103,11 +104,11 @@ Or use the `--format=json` flag if you prefer structured output.
 ## Usage
 
 1. Go to **Power BI Reports → Settings** and enter your Azure AD credentials (Client ID, Client Secret, Master User UPN, and Master User Password).
-2. Go to **Power BI Reports → Add New** and create a report post. Enter the **Report ID** and **Group/Workspace ID** from the Power BI service. Set the embed type (report or dashboard), optional page name, display dimensions, and content restriction level.
+2. Go to **Power BI Reports → Add New** and create a report post. Enter the **Report ID** and **Group/Workspace ID** from the Power BI service. Set the embed type (report or dashboard), optional page name, width and min height, filter pane visibility, and content restriction level.
 3. Copy the **Shortcode** value shown in the report list (`[powerbi_report id="{post_id}"]`) and paste it into any page or post.
 4. The React app mounts at the shortcode location and renders the embedded report or dashboard.
 
-> **Note:** Content restriction is configured per report via the **Restriction** meta field. Options are `public` (anyone), `logged_in` (must be authenticated), or `administrator` (must have `manage_options`). The `powerbi_view` capability is added to the Administrator role on activation; deactivate and reactivate if it is missing.
+> **Note:** Content restriction is configured per report via the **Restriction** meta field (`pbi_restriction`). Options are `public` (anyone), `logged_in` (must be authenticated), or `administrator` (must have `manage_options`). It is enforced in the REST permission callback, so a restricted report's embed token is never issued to a visitor who doesn't qualify.
 
 **Shortcode attributes:**
 
@@ -116,6 +117,10 @@ Or use the `--format=json` flag if you prefer structured output.
 | `id`      | (required)          | WP post ID of the `powerbi_report` post.    |
 | `width`   | post meta / `100%`  | Overrides the report post's width setting.  |
 | `height`  | post meta / `600px` | Overrides the report post's height setting. |
+
+**How width works:** the shortcode outputs `<div id="powerbi-report-root" style="width:100%">`, so the root always fills its parent container. The width setting is applied to the report container inside it, so `50%` means half of the parent and `800px` means 800px. The root has an explicit width because some themes and page builders place it in a shrink-to-fit container (flex item, `inline-block`, float), where a percentage width on the inner container has nothing to resolve against and the report collapses to the iframe's default 300px.
+
+Height is only the initial size while loading; once the report renders, its height is derived from the container width and the report's own aspect ratio.
 
 ---
 
@@ -147,11 +152,12 @@ GET /wp-json/report-viewer-for-power-bi/v1/powerbi/embed?post_id=42
   "accessToken": "<azure-ad-bearer-token>",
   "reportId": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
   "embedType": "report",
-  "pageName": "ReportSection1"
+  "pageName": "ReportSection1",
+  "filterPaneEnabled": true
 }
 ```
 
-`pageName` is omitted when not configured on the report post.
+`pageName` is omitted when not configured on the report post. `filterPaneEnabled` comes from the report's **Show Filter Pane** setting and defaults to `true` for reports saved before that setting existed.
 
 **Response status codes:**
 
@@ -161,34 +167,28 @@ GET /wp-json/report-viewer-for-power-bi/v1/powerbi/embed?post_id=42
 | `400`  | `post_id` does not refer to a valid `powerbi_report` post.                                      |
 | `401`  | Report is restricted to logged-in users and the request is anonymous.                           |
 | `403`  | Report is restricted to administrators and the current user lacks `manage_options`.             |
+| `429`  | Rate limited — more than 30 requests per minute from the same IP.                               |
 | `500`  | Report post is missing `pbi_report_id` or `pbi_group_id`, or Azure AD token acquisition failed. |
 
 Responses include `Cache-Control: no-store` to prevent caching plugins from serving stale embed tokens.
 
 ---
 
+## Credentials & Token Caching
+
+**Encryption.** The Client Secret and Master User Password are encrypted with AES-256-CBC before being saved to the `powerbi_settings` option (`includes/crypto.php`). The key is derived from `AUTH_KEY` in `wp-config.php`, so encrypted values only work on the site that saved them. If `AUTH_KEY` changes (site migration, restore, key rotation), the stored values can no longer be decrypted and must be re-entered on the settings page.
+
+**Token cache.** The Azure AD access token (ROPC grant, `includes/powerbi-token.php`) is stored in the `rvpbi_access_token` transient and shared across all visitors. It is refreshed 5 minutes before it expires (minimum cache time 60 seconds). On the client, `usePowerBIEmbed` treats the embed config as fresh for 45 minutes.
+
+**Uninstall.** Deleting the plugin removes the `powerbi_settings` option (credentials and display preferences) on every site in a multisite network. Report posts, their meta, and report categories are kept.
+
+---
+
 ## Capabilities
 
-The plugin registers one custom capability:
+The plugin does not register any custom capabilities. Access to reports is controlled per report by the content restriction setting (see **Usage**).
 
-| Capability     | Description                                                 |
-| -------------- | ----------------------------------------------------------- |
-| `powerbi_view` | Grants access to Power BI report content within the plugin. |
-
-This capability is automatically added to the **Administrator** role on plugin activation and removed from all roles on deactivation.
-
-To grant access to an additional role (e.g. Editor), add this to your theme's `functions.php` or a custom plugin:
-
-```php
-add_action( 'init', function () {
-    $role = get_role( 'editor' );
-    if ( $role ) {
-        $role->add_cap( 'powerbi_view' );
-    }
-} );
-```
-
-> **Note:** Per-report content restriction (`public` / `logged_in` / `administrator`) is enforced independently of this capability, directly in the REST permission callback using the `pbi_restriction` post meta value.
+Earlier versions added a `powerbi_view` capability to the Administrator role. It is no longer used, and deactivating the plugin removes it from all roles.
 
 ---
 
@@ -216,7 +216,7 @@ The React app follows a three-layer pattern:
 A single shared axios client (base URL + `X-WP-Nonce` header from `window.ReportViewerPBI`). Exports `fetchEmbedConfig()` for the embed endpoint. Add new endpoints here.
 
 **2. Hooks — `src/hooks/`**
-TanStack Query wrappers around API functions. Hooks own pagination state (`useState` for page) and expose `{ data, page, setPage, totalPages, isLoading, isError }`. Add a new hook for each new data resource.
+TanStack Query wrappers around API functions. `usePowerBIEmbed(postId)` fetches the embed config, keeps it fresh for 45 minutes (tokens expire after about an hour), and retries once on failure. Add a new hook for each new data resource.
 
 **3. Components — `src/components/`**
 Presentational components that consume hooks. Each component lives in its own folder:
@@ -257,15 +257,18 @@ const Title = styled.h1`
 
 ```
 report-viewer-for-power-bi/
-├── report-viewer-for-power-bi.php      # RVPBI bootstrap — constants, requires, activation hooks
+├── report-viewer-for-power-bi.php      # RVPBI bootstrap — constants, requires, deactivation hook
+├── uninstall.php                       # Removes powerbi_settings on plugin deletion
+├── readme.txt                          # WordPress.org listing (description, FAQ, changelog)
 ├── composer.json
 ├── composer.lock
 ├── includes/
 │   ├── assets.php                  # RVPBI_Assets — script/style enqueuing (dev + prod)
+│   ├── crypto.php                  # RVPBI_Crypto — AES-256 encryption for stored credentials
 │   ├── cpt.php                     # powerbi_report CPT + powerbi_category taxonomy
 │   ├── report-metabox.php          # CMB2 meta boxes for report configuration
 │   ├── powerbi-settings.php        # PowerBI_Settings — CMB2 options page (Azure AD credentials)
-│   ├── powerbi-token.php           # PowerBI_Token_Provider — ROPC auth + embed config
+│   ├── powerbi-token.php           # PowerBI_Token_Provider — ROPC auth, token cache, embed config
 │   ├── powerbi-shortcode.php       # PowerBI_Shortcode — [powerbi_report] shortcode handler
 │   ├── powerbi-rest.php            # PowerBI_REST_Controller — REST route (report-viewer-for-power-bi/v1)
 │   └── admin-columns.php           # PowerBI_Admin_Columns — Shortcode column with copy button
