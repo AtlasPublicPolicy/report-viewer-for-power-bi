@@ -31,3 +31,6 @@ react-app/node_modules/
 react-app/dist/
 *.zip
 .DS_Store
+
+# Local release tooling
+local/
