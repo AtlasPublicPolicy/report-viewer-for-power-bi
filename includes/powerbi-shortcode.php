@@ -42,7 +42,7 @@ class PowerBI_Shortcode {
         $height = $atts['height'] ?: ( get_post_meta( $post_id, 'pbi_height', true ) ?: '600px' );
 
         return sprintf(
-            '<div id="powerbi-report-root" data-post-id="%d" data-width="%s" data-height="%s"></div>',
+            '<div id="powerbi-report-root" style="width:100%%" data-post-id="%d" data-width="%s" data-height="%s"></div>',
             $post_id,
             esc_attr( $width ),
             esc_attr( $height )
