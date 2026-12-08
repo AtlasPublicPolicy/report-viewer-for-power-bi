@@ -2,15 +2,27 @@
 /**
  * Export script: builds a minimal distributable ZIP.
  * Run via: composer run build
- *         or directly: php scripts/export.php
+ *         or directly: php scripts/export.php [tag]
  *
  * The ZIP will contain only what WordPress needs (no node_modules, no src/).
+ *
+ * An optional tag marks a test build: the ZIP is named report-viewer-for-power-bi-{tag}.zip
+ * and the plugin version becomes {version}-{tag}, so the build is identifiable in WP admin.
+ * The folder inside the ZIP keeps the plugin slug, so uploading it replaces the installed plugin.
  */
 
 $root      = dirname( __DIR__ );
 $dist_dir  = $root . '/react-app/dist';
-$zip_path  = dirname( $root ) . '/report-viewer-for-power-bi.zip';  // one level above plugin root
 $slug      = 'report-viewer-for-power-bi';
+$tag       = $argv[1] ?? '';
+
+if ( $tag !== '' && ! preg_match( '/^[a-z0-9][a-z0-9.-]*$/i', $tag ) ) {
+    echo "ERROR: Tag may only contain letters, numbers, dots and dashes.\n";
+    exit( 1 );
+}
+
+$zip_name  = $tag === '' ? "{$slug}.zip" : "{$slug}-{$tag}.zip";
+$zip_path  = dirname( $root ) . '/' . $zip_name;  // one level above plugin root
 
 if ( ! is_dir( $dist_dir ) ) {
     echo "ERROR: react-app/dist not found. Run `composer run build:react` first.\n";
@@ -51,6 +63,11 @@ foreach ( $include as $item ) {
                 "define( 'RVPBI_DEV_MODE', false )",
                 $contents
             );
+            // Test builds: suffix the version so they're identifiable and bust asset caches.
+            if ( $tag !== '' ) {
+                $contents = preg_replace( '/^(\s*\*\s*Version:\s*)(\S+)/m', '${1}${2}-' . $tag, $contents );
+                $contents = preg_replace( "/(define\(\s*'RVPBI_VERSION'\s*,\s*')([^']+)/", '${1}${2}-' . $tag, $contents );
+            }
             $zip->addFromString( $slug . '/' . $item, $contents );
         } else {
             $zip->addFile( $full, $slug . '/' . $item );

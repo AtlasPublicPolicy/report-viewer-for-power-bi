@@ -55,7 +55,7 @@ const SPINNERS = {
 
 type SpinnerType = keyof typeof SPINNERS;
 
-// Reused across renders — updateSettings() applies this whenever the report renders.
+// Used in the embed config and re-applied once via updateSettings() on first render.
 const FIT_TO_WIDTH = {
   layoutType: models.LayoutType.Custom,
   customLayout: { displayOption: models.DisplayOption.FitToWidth },
@@ -72,8 +72,8 @@ export function PowerBIReport({ postId, width, height }: Props) {
   const { powerbiDisplayStatus, spinnerType, spinnerColor } = window.ReportViewerPBI;
   const reportRef    = useRef<Report | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  // Guard so we only fetch the page dimensions once.
-  const ratioFetched = useRef(false);
+  // Guard so the layout and page dimensions are only set up on the first render.
+  const initialised  = useRef(false);
 
   const [aspectRatio,    setAspectRatio]    = useState<number | null>(null);
   const [computedHeight, setComputedHeight] = useState<number | null>(null);
@@ -101,23 +101,24 @@ export function PowerBIReport({ postId, width, height }: Props) {
         [
           'rendered',
           () => {
-            // Re-apply FitToWidth after every render so user scroll/pinch zoom is reset.
-            reportRef.current?.updateSettings(FIT_TO_WIDTH);
+            // 'rendered' also fires when a report page tooltip renders on hover, so only
+            // run this setup on the first render: re-applying the layout closes the tooltip.
+            if (!reportRef.current || initialised.current) return;
+            initialised.current = true;
 
-            // Read the report's native canvas size once to compute the aspect ratio.
-            if (reportRef.current && !ratioFetched.current) {
-              ratioFetched.current = true;
-              void reportRef.current.getPages().then((pages: Page[]) => {
-                const active = pages.find((p) => p.isActive) ?? pages[0];
-                // defaultSize is { width, height } in the report's design units.
-                const size = (active as any)?.defaultSize as
-                  | { width: number; height: number }
-                  | undefined;
-                if (size?.width && size?.height) {
-                  setAspectRatio(size.height / size.width);
-                }
-              });
-            }
+            void reportRef.current.updateSettings(FIT_TO_WIDTH);
+
+            // Read the report's native canvas size to compute the aspect ratio.
+            void reportRef.current.getPages().then((pages: Page[]) => {
+              const active = pages.find((p) => p.isActive) ?? pages[0];
+              // defaultSize is { width, height } in the report's design units.
+              const size = (active as any)?.defaultSize as
+                | { width: number; height: number }
+                | undefined;
+              if (size?.width && size?.height) {
+                setAspectRatio(size.height / size.width);
+              }
+            });
           },
         ],
       ]),

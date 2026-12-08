@@ -18,6 +18,7 @@
             "@build:react",
             "@build:zip"
         ],
+        "build:test": "@php scripts/build-test.php",
         "build:react": "cd react-app && npm ci && npm run build",
         "build:zip": "php scripts/export.php"
     },

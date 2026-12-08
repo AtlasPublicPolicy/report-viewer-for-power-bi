@@ -69,6 +69,16 @@ The export always writes `RVPBI_DEV_MODE` as `false` into the zip, so a build is
 
 Upload the zip to a WordPress site via **Plugins → Add New → Upload Plugin**.
 
+### Test builds
+
+To build a tagged copy for testing on a site:
+
+```bash
+composer run build:test -- tooltip-debug
+```
+
+This runs the same steps as `composer run build`, but writes `report-viewer-for-power-bi-tooltip-debug.zip` (next to the release zip, which is left untouched) and sets the plugin version inside it to `{version}-tooltip-debug`, so the test build is easy to spot on the **Plugins** screen. The folder inside the zip is still `report-viewer-for-power-bi/`, so uploading it offers to replace the installed plugin. Tags may contain letters, numbers, dots and dashes.
+
 ---
 
 ## Running the Plugin Checker
