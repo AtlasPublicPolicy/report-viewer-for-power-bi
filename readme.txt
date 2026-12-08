@@ -4,7 +4,7 @@ Tags: power bi, reports, embed, business intelligence
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -129,3 +129,6 @@ Terms of Service: https://powerbi.microsoft.com/en-us/terms-of-service/
 
 = 1.0.3 =
 * Fixed reports shrinking to 300px wide on some themes and page builders. The report now fills its container, and the Width setting applies within it.
+
+= 1.0.4 =
+* Fixed report page tooltips closing immediately after appearing.

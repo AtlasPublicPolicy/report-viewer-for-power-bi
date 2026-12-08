@@ -2,7 +2,7 @@
 /**
  * Plugin Name:  Report Viewer for Power BI
  * Description:  Embed Power BI reports and dashboards in WordPress pages via shortcode, with Azure AD authentication managed through a settings page.
- * Version:      1.0.3
+ * Version:      1.0.4
  * Author:       Atlas Public Policy
  * Author URI:   https://atlaspolicy.com/
  * Text Domain:  report-viewer-for-power-bi
@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'RVPBI_VERSION', '1.0.3' );
+define( 'RVPBI_VERSION', '1.0.4' );
 define( 'RVPBI_PATH', plugin_dir_path( __FILE__ ) );
 define( 'RVPBI_URL', plugin_dir_url( __FILE__ ) );
 
